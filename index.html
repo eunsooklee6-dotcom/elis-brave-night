@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Eli's Brave Night in New York | Interactive English Webbook</title>
+  <meta
+    name="description"
+    content="A True Story by Teacher Eli — 초등학생을 위한 원어민 음성 지원 인터랙티브 영어 그림책 웹북"
+  />
+  <meta property="og:title" content="Eli's Brave Night in New York" />
+  <meta property="og:description" content="A True Story by Teacher Eli — 원어민 음성과 함께 읽는 인터랙티브 영어 동화책" />
+  <meta property="og:image" content="images/page8_illust.jpg" />
+
+  <!-- Google Fonts: Nunito (English) & Noto Sans KR (Korean) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Nunito:wght@500;600;700;800;900&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Friendly KakaoTalk / In-App Browser Notice Banner -->
+  <div id="browser-notice" class="browser-notice" role="region" aria-label="브라우저 안내">
+    <div class="browser-notice-inner">
+      <span class="notice-badge" aria-hidden="true">🔊 안내</span>
+      <p class="notice-text">
+        카카오톡으로 열었을 경우 원활한 음성 재생을 위해 우측 하단/상단 메뉴에서
+        <strong>'다른 브라우저(사파리/크롬)로 열기'</strong>를 눌러주세요.
+      </p>
+      <button
+        type="button"
+        id="close-notice-btn"
+        class="notice-close-btn"
+        aria-label="안내 배너 닫기"
+        title="닫기"
+      >
+        ✕
+      </button>
+    </div>
+  </div>
+
+  <!-- Top Mini Header (visible on story/quiz pages) -->
+  <header id="book-header" class="book-header hidden">
+    <div class="book-header-inner">
+      <button type="button" id="home-btn" class="header-home-btn" aria-label="표지로 돌아가기">
+        <span class="home-icon" aria-hidden="true">🗽</span>
+        <span class="header-title">Eli's Brave Night in New York</span>
+      </button>
+
+      <div class="header-right">
+        <div class="speed-toggle" role="group" aria-label="음성 읽기 속도 조절">
+          <button
+            type="button"
+            class="speed-btn"
+            data-rate="0.8"
+            aria-pressed="false"
+            title="천천히 듣기 (0.8배속)"
+          >
+            🐢 0.8x 천천히
+          </button>
+          <button
+            type="button"
+            class="speed-btn active"
+            data-rate="1.0"
+            aria-pressed="true"
+            title="보통 속도로 듣기 (1.0배속)"
+          >
+            🐇 1.0x 보통
+          </button>
+        </div>
+        <span id="header-page-pill" class="page-pill" aria-live="polite">1 / 9</span>
+      </div>
+    </div>
+    <!-- Subtle reading progress bar -->
+    <div class="progress-track" aria-hidden="true">
+      <div id="progress-fill" class="progress-fill"></div>
+    </div>
+  </header>
+
+  <!-- Main Webbook Stage -->
+  <main id="app-stage" class="app-stage">
+    <!-- ==================== COVER VIEW ==================== -->
+    <section id="cover-view" class="cover-card" aria-label="책 표지">
+      <div class="cover-sky-decor" aria-hidden="true">
+        <span class="star star-1">✦</span>
+        <span class="star star-2">★</span>
+        <span class="star star-3">✦</span>
+        <span class="star star-4">★</span>
+      </div>
+
+      <div class="cover-content">
+        <div class="cover-badge-row">
+          <span class="cover-badge">🗽 Interactive English Storybook</span>
+        </div>
+
+        <h1 class="cover-title">Eli's Brave Night<br />in New York</h1>
+        <p class="cover-subtitle">A True Story by Teacher Eli</p>
+
+        <div class="cover-image-frame">
+          <img
+            src="images/page8_illust.jpg"
+            alt="Eli smiling brightly inside a New York City bus at night"
+            class="cover-image"
+          />
+          <div class="cover-image-tag" aria-hidden="true">
+            <span>🚌 NYC Adventure</span>
+          </div>
+        </div>
+
+        <div class="cover-features" aria-label="웹북 주요 기능">
+          <span class="feature-chip">🎧 원어민 음성 듣기</span>
+          <span class="feature-chip">👆 문장별 따라 읽기</span>
+          <span class="feature-chip">📚 미니 단어장 &amp; 퀴즈</span>
+        </div>
+
+        <button type="button" id="start-reading-btn" class="start-btn">
+          <span class="start-btn-en">Start Reading!</span>
+          <span class="start-btn-ko">책 읽기 시작하기</span>
+          <span class="start-btn-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== STORY & QUIZ BOOK SHELL ==================== -->
+    <section id="book-view" class="book-shell hidden" aria-label="동화책 본문">
+      <!-- Desktop side arrow (Prev) -->
+      <button
+        type="button"
+        id="side-prev-btn"
+        class="side-nav-btn side-prev-btn"
+        aria-label="이전 페이지"
+        title="이전 페이지 (←)"
+      >
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </button>
+
+      <!-- Active Page Card -->
+      <article id="page-card" class="page-card" aria-live="polite">
+        <!-- Rendered dynamically by script.js -->
+      </article>
+
+      <!-- Desktop side arrow (Next) -->
+      <button
+        type="button"
+        id="side-next-btn"
+        class="side-nav-btn side-next-btn"
+        aria-label="다음 페이지"
+        title="다음 페이지 (→)"
+      >
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+    </section>
+
+    <!-- Bottom Navigation Bar (visible on story/quiz pages) -->
+    <nav id="bottom-nav" class="bottom-nav hidden" aria-label="페이지 이동">
+      <button type="button" id="prev-btn" class="nav-btn nav-prev-btn">
+        <span aria-hidden="true">←</span>
+        <span>이전</span>
+      </button>
+
+      <div class="nav-center">
+        <div id="page-dots" class="page-dots" role="tablist" aria-label="페이지 바로가기"></div>
+        <div id="page-counter" class="page-counter">1 / 9</div>
+      </div>
+
+      <button type="button" id="next-btn" class="nav-btn nav-next-btn">
+        <span>다음</span>
+        <span aria-hidden="true">→</span>
+      </button>
+    </nav>
+  </main>
+
+  <!-- Confetti Canvas Container for Quiz Celebration -->
+  <div id="confetti-container" class="confetti-container" aria-hidden="true"></div>
+
+  <!-- Toast feedback for speech status / unsupported browser -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>

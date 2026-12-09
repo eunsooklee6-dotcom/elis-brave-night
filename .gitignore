@@ -1,0 +1,5 @@
+# macOS system files
+.DS_Store
+
+# Original high-resolution backup folder (keep out of deployment)
+images 2/
