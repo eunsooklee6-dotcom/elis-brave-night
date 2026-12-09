@@ -7,15 +7,48 @@
   'use strict';
 
   /* ------------------------------------------------------------------------
-     1. STORYBOOK DATA (Pages 1–8 + Page 9 Quiz)
+     1. STORYBOOK DATA (Intro Warm-Up + Pages 1–8 + Page 9 Quiz)
      ------------------------------------------------------------------------ */
   const STORY_PAGES = [
+    {
+      id: 0,
+      type: 'intro',
+      badge: 'WARM-UP | 선생님의 뉴욕 여행 현장',
+      title: 'Intro: Welcome to New York!',
+      video: 'images/intro_video.mp4',
+      questionEn: 'Where is this? What are the police officers riding?',
+      questionKo: '여기는 어디일까요? 경찰관들은 무엇을 타고 있을까요?',
+      questionAudio: 'audio/intro_q.mp3',
+      answerEn: 'New York Times Square! Police officers ride big black horses on the street!',
+      answerKo: '뉴욕 타임스퀘어예요! 뉴욕 경찰관들은 거리에서 커다란 검은 말을 타고 순찰해요.',
+      answerAudio: 'audio/intro_a.mp3',
+      bonusPhotos: [
+        {
+          src: 'images/intro_street.jpg',
+          title: '뉴욕 거리 엘리 선생님',
+          subtitle: 'Teacher Eli on a NYC Street',
+          alt: '뉴욕 거리에서 미소 짓는 엘리 선생님'
+        },
+        {
+          src: 'images/intro_edge.jpg',
+          title: '하늘에 떠 있는 더 엣지 외관',
+          subtitle: 'The Edge Sky Deck in New York',
+          alt: '하늘에 떠 있는 듯한 뉴욕 더 엣지 전망대 외관'
+        },
+        {
+          src: 'images/intro_skyline.jpg',
+          title: '반짝이는 맨해튼 야경',
+          subtitle: 'Sparkling Manhattan Night View',
+          alt: '노을과 함께 반짝이는 맨해튼 야경'
+        }
+      ]
+    },
     {
       id: 1,
       type: 'story',
       mediaType: 'polaroid',
-      image: 'images/page1_photo.jpg',
-      imageAlt: 'Teacher Eli smiling in New York City with red brick buildings behind her',
+      image: 'images/page1_photo.jpg?v=2',
+      imageAlt: 'Teacher Eli smiling brightly with the Statue of Liberty behind her in New York City',
       caption: 'Hello, New York City! 🗽',
       sentences: [
         'Hi! My name is Eli.',
@@ -374,11 +407,15 @@
      2. APP STATE & DOM REFERENCES
      ------------------------------------------------------------------------ */
   const state = {
-    currentPage: 0, // 0 = Cover, 1..9 = Story & Quiz pages
+    currentPage: 0, // 0 = Cover, 1 = Intro, 2..9 = Pages 1–8, 10 = Page 9 Quiz
     speechRate: 1.0,
     koreanVisible: false,
+    introHintVisible: false,
     quizSelections: {}, // { q1: 'B', ... }
-    quizSubmitted: false
+    quizSubmitted: false,
+    lightboxOpen: false,
+    lightboxPhotos: [],
+    lightboxIndex: 0
   };
 
   const speechState = {
@@ -417,6 +454,14 @@
     nextBtn: document.getElementById('next-btn'),
     pageDots: document.getElementById('page-dots'),
     pageCounter: document.getElementById('page-counter'),
+    lightbox: document.getElementById('photo-lightbox'),
+    lightboxImg: document.getElementById('lightbox-img'),
+    lightboxCaption: document.getElementById('lightbox-caption'),
+    lightboxSubcaption: document.getElementById('lightbox-subcaption'),
+    lightboxCounter: document.getElementById('lightbox-counter'),
+    lightboxCloseBtn: document.getElementById('lightbox-close-btn'),
+    lightboxPrevBtn: document.getElementById('lightbox-prev-btn'),
+    lightboxNextBtn: document.getElementById('lightbox-next-btn'),
     confettiContainer: document.getElementById('confetti-container'),
     toast: document.getElementById('toast')
   };
@@ -589,6 +634,9 @@
       el.classList.remove('is-speaking');
     });
     dom.pageCard.querySelectorAll('.vocab-card.is-speaking').forEach((el) => {
+      el.classList.remove('is-speaking');
+    });
+    dom.pageCard.querySelectorAll('.intro-audio-btn.is-speaking, .intro-answer-en.is-speaking').forEach((el) => {
       el.classList.remove('is-speaking');
     });
   }
@@ -987,9 +1035,259 @@
     }
   }
 
+  function speakIntroClip(audioPath, fallbackText, highlightEls = []) {
+    speechState.sessionId += 1;
+    const mySession = speechState.sessionId;
+    speechState.mode = 'playing_single';
+    speechState.engine = 'audio';
+
+    if (speechState.supported) window.speechSynthesis.cancel();
+    resetAudioElement();
+    clearSpeechHighlights();
+
+    highlightEls.forEach((el) => {
+      if (el) el.classList.add('is-speaking');
+    });
+
+    const audio = speechState.audio;
+    audio.src = audioPath;
+    setAudioPlaybackRate(audio, state.speechRate);
+
+    const cleanup = () => {
+      if (mySession !== speechState.sessionId) return;
+      speechState.mode = 'idle';
+      clearSpeechHighlights();
+    };
+
+    const fallbackTTS = () => {
+      if (mySession !== speechState.sessionId) return;
+      if (!speechState.supported) {
+        cleanup();
+        return;
+      }
+      speechState.engine = 'tts';
+      const utterance = createUtterance(fallbackText, state.speechRate);
+      speechState.currentUtterance = utterance;
+      utterance.onend = cleanup;
+      utterance.onerror = cleanup;
+      window.speechSynthesis.speak(utterance);
+    };
+
+    audio.onended = cleanup;
+    audio.onerror = fallbackTTS;
+
+    const p = audio.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(fallbackTTS);
+    }
+  }
+
   /* ------------------------------------------------------------------------
-     5. RENDERING VIEWS (Cover, Story Pages 1–8, Quiz Page 9)
+     5. RENDERING VIEWS (Cover, Intro Warm-Up, Story Pages 1–8, Quiz Page 9)
      ------------------------------------------------------------------------ */
+  function renderIntroPage(pageData) {
+    const thumbsHtml = pageData.bonusPhotos
+      .map(
+        (photo, idx) => `
+        <button
+          type="button"
+          class="bonus-thumb-card"
+          data-photo-index="${idx}"
+          aria-label="${escapeHtml(photo.title)} 사진 크게 보기"
+        >
+          <span class="bonus-thumb-img-wrap">
+            <img
+              src="${escapeHtml(photo.src)}"
+              alt="${escapeHtml(photo.alt)}"
+              class="bonus-thumb-img"
+              loading="eager"
+            />
+            <span class="bonus-zoom-pill" aria-hidden="true">🔍 크게 보기</span>
+          </span>
+          <span class="bonus-thumb-caption">
+            <span class="bonus-thumb-title">${escapeHtml(photo.title)}</span>
+            <span class="bonus-thumb-en">${escapeHtml(photo.subtitle)}</span>
+          </span>
+        </button>
+      `
+      )
+      .join('');
+
+    dom.pageCard.innerHTML = `
+      <div class="page-top-meta">
+        <span class="intro-badge">
+          <span aria-hidden="true">🎬</span>
+          <span>${escapeHtml(pageData.badge)}</span>
+        </span>
+        <span class="page-hint-badge">🗽 이야기를 읽기 전 뉴욕 현장을 먼저 만나보세요!</span>
+      </div>
+
+      <div class="intro-header">
+        <h2 class="intro-title">${escapeHtml(pageData.title)}</h2>
+        <p class="intro-subtitle">선생님이 직접 찍은 뉴욕 타임스퀘어 영상을 보고 아래 퀴즈를 맞혀 보세요!</p>
+      </div>
+
+      <div class="intro-main">
+        <div class="intro-video-card">
+          <div class="intro-video-wrap">
+            <video
+              id="intro-video"
+              class="intro-video"
+              src="${escapeHtml(pageData.video)}"
+              autoplay
+              muted
+              loop
+              playsinline
+              controls
+              preload="metadata"
+            ></video>
+          </div>
+          <p class="intro-video-tip">🔊 영상 하단의 스피커 버튼을 누르면 뉴욕 현장 소리를 들을 수 있고, 전체화면으로도 볼 수 있어요!</p>
+        </div>
+
+        <div class="intro-talk-box">
+          <span class="talk-label">💬 Warm-Up Talk &amp; Quiz</span>
+
+          <div class="intro-question-row">
+            <div>
+              <p class="intro-question-en">${escapeHtml(pageData.questionEn)}</p>
+              <p class="intro-question-ko">${escapeHtml(pageData.questionKo)}</p>
+            </div>
+            <button
+              type="button"
+              id="intro-q-audio-btn"
+              class="intro-audio-btn"
+              aria-label="질문 원어민 음성으로 듣기"
+              title="질문 듣기"
+            >
+              🔊
+            </button>
+          </div>
+
+          <button
+            type="button"
+            id="toggle-hint-btn"
+            class="hint-toggle-btn"
+            aria-expanded="false"
+            aria-controls="intro-answer-drawer"
+          >
+            <span aria-hidden="true">💡</span>
+            <span>힌트 및 정답 보기</span>
+          </button>
+
+          <div id="intro-answer-drawer" class="intro-answer-drawer" aria-hidden="true">
+            <div class="intro-answer-inner">
+              <div class="intro-answer-card">
+                <div class="intro-answer-en-row">
+                  <p id="intro-answer-en" class="intro-answer-en">${escapeHtml(pageData.answerEn)}</p>
+                  <button
+                    type="button"
+                    id="intro-a-audio-btn"
+                    class="intro-audio-btn"
+                    aria-label="정답 영어 문장 원어민 음성으로 듣기"
+                    title="정답 문장 듣기"
+                  >
+                    🔊
+                  </button>
+                </div>
+                <p class="intro-answer-ko">${escapeHtml(pageData.answerKo)}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <section class="bonus-photos-section" aria-label="보너스 뉴욕 사진 미리보기">
+        <div class="vocab-header">
+          <h3 class="vocab-title">
+            <span aria-hidden="true">📸</span>
+            <span>Bonus NYC Photos (뉴욕 현장 사진 3컷)</span>
+          </h3>
+          <span class="vocab-sub">사진을 누르면 크게 확대돼요</span>
+        </div>
+        <div class="bonus-photos-grid">
+          ${thumbsHtml}
+        </div>
+      </section>
+    `;
+
+    bindIntroPageEvents(pageData);
+  }
+
+  function bindIntroPageEvents(pageData) {
+    const qAudioBtn = dom.pageCard.querySelector('#intro-q-audio-btn');
+    const aAudioBtn = dom.pageCard.querySelector('#intro-a-audio-btn');
+    const answerEnEl = dom.pageCard.querySelector('#intro-answer-en');
+    const toggleHintBtn = dom.pageCard.querySelector('#toggle-hint-btn');
+    const answerDrawer = dom.pageCard.querySelector('#intro-answer-drawer');
+
+    if (qAudioBtn) {
+      qAudioBtn.addEventListener('click', () => {
+        speakIntroClip(pageData.questionAudio, pageData.questionEn, [qAudioBtn]);
+      });
+    }
+
+    if (aAudioBtn) {
+      aAudioBtn.addEventListener('click', () => {
+        speakIntroClip(pageData.answerAudio, pageData.answerEn, [aAudioBtn, answerEnEl]);
+      });
+    }
+
+    if (toggleHintBtn && answerDrawer) {
+      toggleHintBtn.addEventListener('click', () => {
+        state.introHintVisible = !state.introHintVisible;
+        answerDrawer.classList.toggle('is-open', state.introHintVisible);
+        answerDrawer.setAttribute('aria-hidden', String(!state.introHintVisible));
+        toggleHintBtn.setAttribute('aria-expanded', String(state.introHintVisible));
+        toggleHintBtn.innerHTML = state.introHintVisible
+          ? '<span aria-hidden="true">💡</span><span>힌트 및 정답 숨기기</span>'
+          : '<span aria-hidden="true">💡</span><span>힌트 및 정답 보기</span>';
+      });
+    }
+
+    dom.pageCard.querySelectorAll('.bonus-thumb-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const idx = Number(card.dataset.photoIndex);
+        openLightbox(pageData.bonusPhotos, idx);
+      });
+    });
+  }
+
+  /* Photo Lightbox Modal Helpers */
+  function renderLightboxPhoto() {
+    const photo = state.lightboxPhotos[state.lightboxIndex];
+    if (!photo) return;
+    dom.lightboxImg.src = photo.src;
+    dom.lightboxImg.alt = photo.alt;
+    dom.lightboxCaption.textContent = photo.title;
+    dom.lightboxSubcaption.textContent = photo.subtitle;
+    dom.lightboxCounter.textContent = `${state.lightboxIndex + 1} / ${state.lightboxPhotos.length}`;
+  }
+
+  function openLightbox(photos, index) {
+    if (!photos || !photos.length) return;
+    state.lightboxPhotos = photos;
+    state.lightboxIndex = index;
+    state.lightboxOpen = true;
+    renderLightboxPhoto();
+    dom.lightbox.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    dom.lightboxCloseBtn.focus();
+  }
+
+  function closeLightbox() {
+    if (!state.lightboxOpen) return;
+    state.lightboxOpen = false;
+    dom.lightbox.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+
+  function stepLightbox(delta) {
+    if (!state.lightboxOpen || !state.lightboxPhotos.length) return;
+    const len = state.lightboxPhotos.length;
+    state.lightboxIndex = (state.lightboxIndex + delta + len) % len;
+    renderLightboxPhoto();
+  }
   function buildMediaMarkup(pageData) {
     if (pageData.mediaType === 'polaroid') {
       return `
@@ -1098,8 +1396,8 @@
           <button
             type="button"
             class="media-tap-zone media-tap-prev"
-            aria-label="${pageData.id === 1 ? '표지로 이동' : '이전 페이지로 이동'}"
-            title="${pageData.id === 1 ? '표지로 이동' : '이전 페이지'}"
+            aria-label="${pageData.id === 1 ? 'Intro 페이지로 이동' : '이전 페이지로 이동'}"
+            title="${pageData.id === 1 ? 'Intro로 이동' : '이전 페이지'}"
           >
             <span class="media-tap-indicator" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -1110,8 +1408,8 @@
           <button
             type="button"
             class="media-tap-zone media-tap-next"
-            aria-label="${pageData.id === TOTAL_PAGES - 1 ? '퀴즈 페이지로 이동' : '다음 페이지로 이동'}"
-            title="${pageData.id === TOTAL_PAGES - 1 ? '퀴즈 풀기' : '다음 페이지'}"
+            aria-label="${pageData.id === 8 ? '퀴즈 페이지로 이동' : '다음 페이지로 이동'}"
+            title="${pageData.id === 8 ? '퀴즈 풀기' : '다음 페이지'}"
           >
             <span class="media-tap-indicator" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -1461,12 +1759,21 @@
   function buildPageDots() {
     dom.pageDots.innerHTML = '';
     for (let i = 1; i <= TOTAL_PAGES; i += 1) {
+      const pageData = STORY_PAGES[i - 1];
       const dot = document.createElement('button');
       dot.type = 'button';
-      dot.className = 'page-dot';
+      dot.className = pageData.type === 'intro' ? 'page-dot is-intro-dot' : 'page-dot';
       dot.dataset.page = String(i);
-      dot.setAttribute('aria-label', `${i}페이지로 이동`);
-      dot.title = i === 9 ? 'Page 9 (Quiz)' : `Page ${i}`;
+      if (pageData.type === 'intro') {
+        dot.setAttribute('aria-label', 'Intro 도입 페이지로 이동');
+        dot.title = 'Intro (Warm-Up)';
+      } else if (pageData.type === 'quiz') {
+        dot.setAttribute('aria-label', '9페이지 퀴즈로 이동');
+        dot.title = 'Page 9 (Quiz)';
+      } else {
+        dot.setAttribute('aria-label', `${pageData.id}페이지로 이동`);
+        dot.title = `Page ${pageData.id}`;
+      }
       dot.addEventListener('click', () => {
         if (i === state.currentPage) return;
         const direction = i > state.currentPage ? 'next' : 'prev';
@@ -1492,26 +1799,36 @@
     dom.bookView.classList.remove('hidden');
     dom.bottomNav.classList.remove('hidden');
 
-    const label = `${pageNum} / ${TOTAL_PAGES}`;
+    const pageData = STORY_PAGES[pageNum - 1];
+    const label = pageData.type === 'intro' ? 'Intro' : `${pageData.id} / 9`;
     dom.headerPagePill.textContent = label;
-    dom.pageCounter.textContent = label;
+    dom.pageCounter.textContent =
+      pageData.type === 'intro' ? 'Intro · Warm-Up' : `Page ${pageData.id} / 9`;
     dom.progressFill.style.width = `${(pageNum / TOTAL_PAGES) * 100}%`;
 
-    // Prev button goes back to Cover on Page 1
-    dom.prevBtn.innerHTML =
-      pageNum === 1
-        ? '<span aria-hidden="true">←</span><span>표지</span>'
-        : '<span aria-hidden="true">←</span><span>이전</span>';
+    // Prev button goes back to Cover on Intro, or Intro on Page 1
+    if (pageNum === 1) {
+      dom.prevBtn.innerHTML = '<span aria-hidden="true">←</span><span>표지</span>';
+      dom.sidePrevBtn.setAttribute('aria-label', '표지로 이동');
+    } else if (pageNum === 2) {
+      dom.prevBtn.innerHTML = '<span aria-hidden="true">←</span><span>Intro</span>';
+      dom.sidePrevBtn.setAttribute('aria-label', 'Intro로 이동');
+    } else {
+      dom.prevBtn.innerHTML = '<span aria-hidden="true">←</span><span>이전</span>';
+      dom.sidePrevBtn.setAttribute('aria-label', '이전 페이지');
+    }
     dom.sidePrevBtn.disabled = false;
-    dom.sidePrevBtn.setAttribute('aria-label', pageNum === 1 ? '표지로 이동' : '이전 페이지');
 
     const isLastPage = pageNum === TOTAL_PAGES;
     dom.nextBtn.disabled = isLastPage;
     dom.sideNextBtn.disabled = isLastPage;
-    dom.nextBtn.innerHTML =
-      pageNum === TOTAL_PAGES - 1
-        ? '<span>퀴즈 풀기</span><span aria-hidden="true">→</span>'
-        : '<span>다음</span><span aria-hidden="true">→</span>';
+    if (pageData.type === 'intro') {
+      dom.nextBtn.innerHTML = '<span>Page 1</span><span aria-hidden="true">→</span>';
+    } else if (pageNum === TOTAL_PAGES - 1) {
+      dom.nextBtn.innerHTML = '<span>퀴즈 풀기</span><span aria-hidden="true">→</span>';
+    } else {
+      dom.nextBtn.innerHTML = '<span>다음</span><span aria-hidden="true">→</span>';
+    }
 
     dom.pageDots.querySelectorAll('.page-dot').forEach((dot) => {
       const dotPage = Number(dot.dataset.page);
@@ -1520,12 +1837,22 @@
     });
   }
 
+  function pauseIntroVideoIfAny() {
+    const video = dom.pageCard.querySelector('#intro-video');
+    if (video && typeof video.pause === 'function') {
+      video.pause();
+    }
+  }
+
   function goToPage(pageNum, direction = 'fade') {
     if (pageNum < 0 || pageNum > TOTAL_PAGES) return;
 
     stopSpeech();
+    pauseIntroVideoIfAny();
+    closeLightbox();
     state.currentPage = pageNum;
     state.koreanVisible = false;
+    state.introHintVisible = false;
 
     updateNavigationUI();
 
@@ -1535,7 +1862,9 @@
     }
 
     const pageData = STORY_PAGES[pageNum - 1];
-    if (pageData.type === 'story') {
+    if (pageData.type === 'intro') {
+      renderIntroPage(pageData);
+    } else if (pageData.type === 'story') {
       renderStoryPage(pageData);
     } else {
       renderQuizPage(pageData);
@@ -1618,8 +1947,37 @@
     dom.sidePrevBtn.addEventListener('click', goPrev);
     dom.sideNextBtn.addEventListener('click', goNext);
 
-    // Keyboard Arrow Navigation
+    // Lightbox modal events
+    if (dom.lightboxCloseBtn) {
+      dom.lightboxCloseBtn.addEventListener('click', closeLightbox);
+    }
+    if (dom.lightboxPrevBtn) {
+      dom.lightboxPrevBtn.addEventListener('click', () => stepLightbox(-1));
+    }
+    if (dom.lightboxNextBtn) {
+      dom.lightboxNextBtn.addEventListener('click', () => stepLightbox(1));
+    }
+    if (dom.lightbox) {
+      dom.lightbox.addEventListener('click', (e) => {
+        if (e.target && e.target.hasAttribute('data-close-lightbox')) {
+          closeLightbox();
+        }
+      });
+    }
+
+    // Keyboard Arrow Navigation (and Lightbox shortcuts)
     document.addEventListener('keydown', (e) => {
+      if (state.lightboxOpen) {
+        if (e.key === 'Escape') {
+          closeLightbox();
+        } else if (e.key === 'ArrowLeft') {
+          stepLightbox(-1);
+        } else if (e.key === 'ArrowRight') {
+          stepLightbox(1);
+        }
+        return;
+      }
+
       if (state.currentPage === 0) {
         if (e.key === 'ArrowRight') {
           goToPage(1, 'next');

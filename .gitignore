@@ -3,3 +3,6 @@
 
 # Original high-resolution backup folder (keep out of deployment)
 images 2/
+workbook_images/
+workbook_images*/
+*.zip
