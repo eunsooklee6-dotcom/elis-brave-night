@@ -24,10 +24,10 @@
       answerAudio: 'audio/intro_a.mp3',
       bonusPhotos: [
         {
-          src: 'images/intro_street.jpg',
-          title: '뉴욕 거리 엘리 선생님',
-          subtitle: 'Teacher Eli on a NYC Street',
-          alt: '뉴욕 거리에서 미소 짓는 엘리 선생님'
+          src: 'images/intro_liberty.jpg',
+          title: '자유의 여신상과 엘리 선생님',
+          subtitle: 'Teacher Eli & Statue of Liberty',
+          alt: '뉴욕 자유의 여신상 앞에서 미소 짓는 엘리 선생님'
         },
         {
           src: 'images/intro_edge.jpg',
@@ -47,8 +47,8 @@
       id: 1,
       type: 'story',
       mediaType: 'polaroid',
-      image: 'images/page1_photo.jpg?v=2',
-      imageAlt: 'Teacher Eli smiling brightly with the Statue of Liberty behind her in New York City',
+      image: 'images/page1_photo.jpg?v=3',
+      imageAlt: 'Teacher Eli smiling in New York City with red brick buildings behind her',
       caption: 'Hello, New York City! 🗽',
       sentences: [
         'Hi! My name is Eli.',
